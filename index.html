@@ -1459,32 +1459,55 @@ function archiveExpiredRecords(){
  return changed;
 }
 async function restoreArchivedRecord(id){
- const item=(data.archive||[]).find(x=>String(x.id)===String(id));
- if(!item||!item.record){alert('Não foi possível localizar o registro arquivado. Atualize a tela e tente novamente.');return}
- const r=item.record;
- if(item.kind==='trip'){
-  if(data.trips.some(x=>String(x.id)===String(r.id))){alert('Esta excursão já consta na lista de ativas. Atualize a tela para conferir.');return}
-  data.trips.push(r);
-  data.manualArchiveExemptions=data.manualArchiveExemptions||[];
-  if(!data.manualArchiveExemptions.some(x=>String(x)===String(r.id)))data.manualArchiveExemptions.push(r.id);
-  (item.people||[]).forEach(p=>{if(!data.people.some(x=>String(x.id)===String(p.id)))data.people.push(p)});
-  (item.payments||[]).forEach(p=>{if(!data.payments.some(x=>String(x.id)===String(p.id)))data.payments.push(p)});
-  (item.expenses||[]).forEach(e=>{if(!data.expenses.some(x=>String(x.id)===String(e.id)))data.expenses.push(e)});
- }else{
-  if(data.charters.some(x=>String(x.id)===String(r.id))){alert('Este fretamento já consta na lista de ativos.');return}
-  data.charters.push(r);
-  (item.expenses||[]).forEach(e=>{if(!data.expenses.some(x=>String(x.id)===String(e.id)))data.expenses.push(e)});
+ if(!clturCloudReady){
+  alert('O CL TUR ainda não confirmou a conexão com o Supabase. Aguarde o carregamento e tente novamente.');
+  return;
  }
- data.archive=data.archive.filter(x=>String(x.id)!==String(item.id));
- data=normalizeCLTURData(data);
- localStorage.setItem(KEY,JSON.stringify(data));
+ const item=(data.archive||[]).find(x=>String(x.id)===String(id));
+ if(!item||!item.record){alert('Registro arquivado não encontrado. Atualize a tela e tente novamente.');return}
+ const before=JSON.parse(JSON.stringify(data));
+ const r=item.record;
  try{
-  if(clturCloudReady)await saveCLTURCloudState();
-  render('archive');
-  alert('Registro restaurado e salvo. Confira a lista de excursões ativas.');
+  if(item.kind==='trip'){
+   if(data.trips.some(x=>String(x.id)===String(r.id))){alert('Esta excursão já está na lista de ativas.');return}
+   data.trips.push(r);
+   data.manualArchiveExemptions=Array.isArray(data.manualArchiveExemptions)?data.manualArchiveExemptions:[];
+   if(!data.manualArchiveExemptions.some(x=>String(x)===String(r.id)))data.manualArchiveExemptions.push(r.id);
+   (item.people||[]).forEach(p=>{if(!data.people.some(x=>String(x.id)===String(p.id)))data.people.push(p)});
+   (item.payments||[]).forEach(p=>{if(!data.payments.some(x=>String(x.id)===String(p.id)))data.payments.push(p)});
+   (item.expenses||[]).forEach(e=>{if(!data.expenses.some(x=>String(x.id)===String(e.id)))data.expenses.push(e)});
+  }else{
+   if(data.charters.some(x=>String(x.id)===String(r.id))){alert('Este fretamento já está na lista de ativos.');return}
+   data.charters.push(r);
+   (item.expenses||[]).forEach(e=>{if(!data.expenses.some(x=>String(x.id)===String(e.id)))data.expenses.push(e)});
+  }
+  data.archive=data.archive.filter(x=>String(x.id)!==String(item.id));
+  data=normalizeCLTURData(data);
+  // Grava diretamente e verifica o retorno do Supabase; não usa o salvamento com debounce.
+  await clturCloudSaveQueue;
+  const snapshot=JSON.parse(JSON.stringify(data));
+  const {error:writeError}=await window.clturSupabase.from('cltur_app_state').upsert({
+   id:'main',state:snapshot,updated_at:new Date().toISOString()
+  },{onConflict:'id'});
+  if(writeError)throw writeError;
+  const {data:checkRow,error:readError}=await window.clturSupabase.from('cltur_app_state').select('state').eq('id','main').maybeSingle();
+  if(readError)throw readError;
+  const persisted=normalizeCLTURData(checkRow?.state||{});
+  const stillArchived=(persisted.archive||[]).some(x=>String(x.id)===String(item.id));
+  const activeNow=item.kind==='trip'
+   ?(persisted.trips||[]).some(x=>String(x.id)===String(r.id))
+   :(persisted.charters||[]).some(x=>String(x.id)===String(r.id));
+  if(!activeNow||stillArchived)throw new Error('O Supabase não confirmou a restauração da excursão.');
+  data=persisted;
+  localStorage.setItem(KEY,JSON.stringify(data));
+  render(item.kind==='trip'?'trips':'charters');
+  alert('Restaurada com confirmação do Supabase. A excursão já está na lista de ativas.');
  }catch(error){
-  console.error('Falha ao salvar restauração:',error);
-  alert('O registro foi recuperado nesta tela, mas não foi possível confirmar a gravação na nuvem. Não feche o app; tente novamente quando a conexão voltar.');
+  data=normalizeCLTURData(before);
+  localStorage.setItem(KEY,JSON.stringify(data));
+  render('archive');
+  console.error('Erro ao restaurar registro:',error);
+  alert('Não foi possível confirmar a restauração na nuvem. O registro continua no arquivo e nenhum dado foi apagado. Detalhe: '+(error?.message||'erro de sincronização'));
  }
 }
 function archivePage(){const items=(data.archive||[]).slice().sort((a,b)=>new Date(b.archivedAt)-new Date(a.archivedAt));const cards=items.map(item=>{const r=item.record||{},trip=item.kind==='trip';return '<article class="panel" style="margin-bottom:14px"><div class="section-heading"><div><h2>'+(trip?'🚌 '+esc(r.destination||'Excursão'):'🚐 '+esc(r.client||'Fretamento'))+'</h2><p class="muted">'+(trip?'Excursão':'Fretamento')+' · Data: '+fmt(trip?(r.departure||''):(r.date||''))+(trip?' · '+((item.people||[]).length)+' passageiro(s)':'')+'</p><p class="muted">Arquivado em '+fmt((item.archivedAt||'').slice(0,10))+'</p></div><span class="pill ok">Arquivado</span></div><button class="btn" onclick="restoreArchivedRecord(\''+esc(item.id)+'\')">↩️ Restaurar para ativos</button></article>'}).join('');main.innerHTML=layout('Arquivo','<div class="panel"><h2>Excursões e fretamentos arquivados</h2><p class="muted">Arquivados automaticamente após a data de retorno (ou data do serviço, quando não há retorno). Os dados relacionados são preservados e podem ser restaurados.</p></div>'+(cards||'<div class="panel"><div class="empty">Nenhum registro arquivado.</div></div>'))}
