@@ -1399,13 +1399,59 @@ async function syncPortalFreightRequests(){
 }
 
 function localDateISO(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function clturNormalizeDateISO(value){
+ const raw=String(value||'').trim();if(!raw)return '';
+ let m=raw.match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
+ if(m){const d=new Date(Number(m[1]),Number(m[2])-1,Number(m[3]));return d.getFullYear()===Number(m[1])&&d.getMonth()===Number(m[2])-1&&d.getDate()===Number(m[3])?raw:''}
+ m=raw.match(/^(\\d{2})\\/(\\d{2})\\/(\\d{4})$/);
+ if(m){const iso=m[3]+'-'+m[2]+'-'+m[1];return clturNormalizeDateISO(iso)}
+ return '';
+}
 function archiveExpiredRecords(){
- if(!clturCloudReady)return false;data.archive=data.archive||[];const today=localDateISO();let changed=false;
- const expiredTrip=t=>{const end=t.returnDate||t.departure;return !!end&&end<today};
- const expiredCharter=c=>{const end=c.returnDate||c.date;return !!end&&end<today};
- data.trips.filter(expiredTrip).forEach(t=>{const people=data.people.filter(p=>String(p.tripId)===String(t.id));const ids=new Set(people.map(p=>String(p.id)));data.archive.push({id:'archive-trip-'+t.id,kind:'trip',archivedAt:new Date().toISOString(),record:t,people,payments:data.payments.filter(p=>ids.has(String(p.personId))),expenses:data.expenses.filter(e=>String(e.tripId)===String(t.id))});data.people=data.people.filter(p=>String(p.tripId)!==String(t.id));data.payments=data.payments.filter(p=>!ids.has(String(p.personId)));data.expenses=data.expenses.filter(e=>String(e.tripId)!==String(t.id));data.trips=data.trips.filter(x=>String(x.id)!==String(t.id));changed=true});
- data.charters.filter(expiredCharter).forEach(c=>{data.archive.push({id:'archive-charter-'+c.id,kind:'charter',archivedAt:new Date().toISOString(),record:c,expenses:data.expenses.filter(e=>String(e.charterId)===String(c.id))});data.expenses=data.expenses.filter(e=>String(e.charterId)!==String(c.id));data.charters=data.charters.filter(x=>String(x.id)!==String(c.id));changed=true});
- if(changed){localStorage.setItem(KEY,JSON.stringify(data));saveCLTURCloudState()}return changed;
+ if(!clturCloudReady)return false;
+ data.archive=data.archive||[];
+ const today=localDateISO();let changed=false;
+ // Recupera automaticamente excursões futuras que tenham sido arquivadas por engano.
+ (data.archive||[]).slice().forEach(item=>{
+  if(item.kind!=='trip'||!item.record)return;
+  const record=item.record;
+  const end=clturNormalizeDateISO(record.returnDate)||clturNormalizeDateISO(record.departure);
+  if(!end||end<=today)return;
+  if(!data.trips.some(t=>String(t.id)===String(record.id)))data.trips.push(record);
+  (item.people||[]).forEach(p=>{if(!data.people.some(x=>String(x.id)===String(p.id)))data.people.push(p)});
+  (item.payments||[]).forEach(p=>{if(!data.payments.some(x=>String(x.id)===String(p.id)))data.payments.push(p)});
+  (item.expenses||[]).forEach(e=>{if(!data.expenses.some(x=>String(x.id)===String(e.id)))data.expenses.push(e)});
+  data.archive=data.archive.filter(x=>String(x.id)!==String(item.id));
+  changed=true;
+ });
+ const expiredTrip=t=>{
+  const end=clturNormalizeDateISO(t.returnDate)||clturNormalizeDateISO(t.departure);
+  return !!end&&end<today;
+ };
+ const expiredCharter=c=>{
+  const end=clturNormalizeDateISO(c.returnDate)||clturNormalizeDateISO(c.date);
+  return !!end&&end<today;
+ };
+ data.trips.filter(expiredTrip).forEach(t=>{
+  const people=data.people.filter(p=>String(p.tripId)===String(t.id));
+  const ids=new Set(people.map(p=>String(p.id)));
+  if(!data.archive.some(a=>a.id==='archive-trip-'+t.id)){
+   data.archive.push({id:'archive-trip-'+t.id,kind:'trip',archivedAt:new Date().toISOString(),record:t,people,payments:data.payments.filter(p=>ids.has(String(p.personId))),expenses:data.expenses.filter(e=>String(e.tripId)===String(t.id))});
+  }
+  data.people=data.people.filter(p=>String(p.tripId)!==String(t.id));
+  data.payments=data.payments.filter(p=>!ids.has(String(p.personId)));
+  data.expenses=data.expenses.filter(e=>String(e.tripId)!==String(t.id));
+  data.trips=data.trips.filter(x=>String(x.id)!==String(t.id));changed=true;
+ });
+ data.charters.filter(expiredCharter).forEach(c=>{
+  if(!data.archive.some(a=>a.id==='archive-charter-'+c.id)){
+   data.archive.push({id:'archive-charter-'+c.id,kind:'charter',archivedAt:new Date().toISOString(),record:c,expenses:data.expenses.filter(e=>String(e.charterId)===String(c.id))});
+  }
+  data.expenses=data.expenses.filter(e=>String(e.charterId)!==String(c.id));
+  data.charters=data.charters.filter(x=>String(x.id)!==String(c.id));changed=true;
+ });
+ if(changed){localStorage.setItem(KEY,JSON.stringify(data));saveCLTURCloudState()}
+ return changed;
 }
 function restoreArchivedRecord(id){const item=(data.archive||[]).find(x=>x.id===id);if(!item)return;const r=item.record;if(item.kind==='trip'){if(data.trips.some(x=>String(x.id)===String(r.id))){alert('Já existe uma excursão ativa com esse identificador.');return}data.trips.push(r);data.people.push(...(item.people||[]));data.payments.push(...(item.payments||[]).filter(p=>!data.payments.some(x=>String(x.id)===String(p.id))));data.expenses.push(...(item.expenses||[]).filter(e=>!data.expenses.some(x=>String(x.id)===String(e.id))))}else{if(data.charters.some(x=>String(x.id)===String(r.id))){alert('Já existe um fretamento ativo com esse identificador.');return}data.charters.push(r);data.expenses.push(...(item.expenses||[]).filter(e=>!data.expenses.some(x=>String(x.id)===String(e.id))))}data.archive=data.archive.filter(x=>x.id!==id);save();render('archive');alert('Registro restaurado com sucesso!')}
 function archivePage(){const items=(data.archive||[]).slice().sort((a,b)=>new Date(b.archivedAt)-new Date(a.archivedAt));const cards=items.map(item=>{const r=item.record||{},trip=item.kind==='trip';return '<article class="panel" style="margin-bottom:14px"><div class="section-heading"><div><h2>'+(trip?'🚌 '+esc(r.destination||'Excursão'):'🚐 '+esc(r.client||'Fretamento'))+'</h2><p class="muted">'+(trip?'Excursão':'Fretamento')+' · Data: '+fmt(trip?(r.departure||''):(r.date||''))+(trip?' · '+((item.people||[]).length)+' passageiro(s)':'')+'</p><p class="muted">Arquivado em '+fmt((item.archivedAt||'').slice(0,10))+'</p></div><span class="pill ok">Arquivado</span></div><button class="btn" onclick="restoreArchivedRecord(\''+esc(item.id)+'\')">↩️ Restaurar para ativos</button></article>'}).join('');main.innerHTML=layout('Arquivo','<div class="panel"><h2>Excursões e fretamentos arquivados</h2><p class="muted">Arquivados automaticamente após a data de retorno (ou data do serviço, quando não há retorno). Os dados relacionados são preservados e podem ser restaurados.</p></div>'+(cards||'<div class="panel"><div class="empty">Nenhum registro arquivado.</div></div>'))}
