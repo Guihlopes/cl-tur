@@ -1501,7 +1501,7 @@ async function restoreArchivedRecord(id){
   data=persisted;
   localStorage.setItem(KEY,JSON.stringify(data));
   render(item.kind==='trip'?'trips':'charters');
-  alert('Restaurada com confirmação do Supabase. A excursão já está na lista de ativas.');
+  alert('Restaurado com sucesso');
  }catch(error){
   data=normalizeCLTURData(before);
   localStorage.setItem(KEY,JSON.stringify(data));
