@@ -1427,10 +1427,10 @@ function archiveExpiredRecords(){
  const expiredTrip=t=>{
   const end=clturNormalizeDateISO(t.returnDate)||clturNormalizeDateISO(t.departure);
   const exemptions=Array.isArray(data.manualArchiveExemptions)?data.manualArchiveExemptions:[];
-  if(exemptions.some(id=>String(id)===String(t.id))){
-   if(!end||end>=today)return false;
-   data.manualArchiveExemptions=exemptions.filter(id=>String(id)!==String(t.id));
-  }
+  // Uma restauração manual é uma decisão explícita do usuário.
+  // Não arquivar novamente esta excursão automaticamente, mesmo se a data
+  // estiver em formato antigo, incompleto ou já tiver passado.
+  if(exemptions.some(id=>String(id)===String(t.id)))return false;
   return !!end&&end<today;
  };
  const expiredCharter=c=>{
