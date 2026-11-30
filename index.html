@@ -1426,6 +1426,11 @@ function archiveExpiredRecords(){
  });
  const expiredTrip=t=>{
   const end=clturNormalizeDateISO(t.returnDate)||clturNormalizeDateISO(t.departure);
+  const exemptions=Array.isArray(data.manualArchiveExemptions)?data.manualArchiveExemptions:[];
+  if(exemptions.some(id=>String(id)===String(t.id))){
+   if(!end||end>=today)return false;
+   data.manualArchiveExemptions=exemptions.filter(id=>String(id)!==String(t.id));
+  }
   return !!end&&end<today;
  };
  const expiredCharter=c=>{
@@ -1453,7 +1458,35 @@ function archiveExpiredRecords(){
  if(changed){localStorage.setItem(KEY,JSON.stringify(data));saveCLTURCloudState()}
  return changed;
 }
-function restoreArchivedRecord(id){const item=(data.archive||[]).find(x=>x.id===id);if(!item)return;const r=item.record;if(item.kind==='trip'){if(data.trips.some(x=>String(x.id)===String(r.id))){alert('Já existe uma excursão ativa com esse identificador.');return}data.trips.push(r);data.people.push(...(item.people||[]));data.payments.push(...(item.payments||[]).filter(p=>!data.payments.some(x=>String(x.id)===String(p.id))));data.expenses.push(...(item.expenses||[]).filter(e=>!data.expenses.some(x=>String(x.id)===String(e.id))))}else{if(data.charters.some(x=>String(x.id)===String(r.id))){alert('Já existe um fretamento ativo com esse identificador.');return}data.charters.push(r);data.expenses.push(...(item.expenses||[]).filter(e=>!data.expenses.some(x=>String(x.id)===String(e.id))))}data.archive=data.archive.filter(x=>x.id!==id);save();render('archive');alert('Registro restaurado com sucesso!')}
+async function restoreArchivedRecord(id){
+ const item=(data.archive||[]).find(x=>String(x.id)===String(id));
+ if(!item||!item.record){alert('Não foi possível localizar o registro arquivado. Atualize a tela e tente novamente.');return}
+ const r=item.record;
+ if(item.kind==='trip'){
+  if(data.trips.some(x=>String(x.id)===String(r.id))){alert('Esta excursão já consta na lista de ativas. Atualize a tela para conferir.');return}
+  data.trips.push(r);
+  data.manualArchiveExemptions=data.manualArchiveExemptions||[];
+  if(!data.manualArchiveExemptions.some(x=>String(x)===String(r.id)))data.manualArchiveExemptions.push(r.id);
+  (item.people||[]).forEach(p=>{if(!data.people.some(x=>String(x.id)===String(p.id)))data.people.push(p)});
+  (item.payments||[]).forEach(p=>{if(!data.payments.some(x=>String(x.id)===String(p.id)))data.payments.push(p)});
+  (item.expenses||[]).forEach(e=>{if(!data.expenses.some(x=>String(x.id)===String(e.id)))data.expenses.push(e)});
+ }else{
+  if(data.charters.some(x=>String(x.id)===String(r.id))){alert('Este fretamento já consta na lista de ativos.');return}
+  data.charters.push(r);
+  (item.expenses||[]).forEach(e=>{if(!data.expenses.some(x=>String(x.id)===String(e.id)))data.expenses.push(e)});
+ }
+ data.archive=data.archive.filter(x=>String(x.id)!==String(item.id));
+ data=normalizeCLTURData(data);
+ localStorage.setItem(KEY,JSON.stringify(data));
+ try{
+  if(clturCloudReady)await saveCLTURCloudState();
+  render('archive');
+  alert('Registro restaurado e salvo. Confira a lista de excursões ativas.');
+ }catch(error){
+  console.error('Falha ao salvar restauração:',error);
+  alert('O registro foi recuperado nesta tela, mas não foi possível confirmar a gravação na nuvem. Não feche o app; tente novamente quando a conexão voltar.');
+ }
+}
 function archivePage(){const items=(data.archive||[]).slice().sort((a,b)=>new Date(b.archivedAt)-new Date(a.archivedAt));const cards=items.map(item=>{const r=item.record||{},trip=item.kind==='trip';return '<article class="panel" style="margin-bottom:14px"><div class="section-heading"><div><h2>'+(trip?'🚌 '+esc(r.destination||'Excursão'):'🚐 '+esc(r.client||'Fretamento'))+'</h2><p class="muted">'+(trip?'Excursão':'Fretamento')+' · Data: '+fmt(trip?(r.departure||''):(r.date||''))+(trip?' · '+((item.people||[]).length)+' passageiro(s)':'')+'</p><p class="muted">Arquivado em '+fmt((item.archivedAt||'').slice(0,10))+'</p></div><span class="pill ok">Arquivado</span></div><button class="btn" onclick="restoreArchivedRecord(\''+esc(item.id)+'\')">↩️ Restaurar para ativos</button></article>'}).join('');main.innerHTML=layout('Arquivo','<div class="panel"><h2>Excursões e fretamentos arquivados</h2><p class="muted">Arquivados automaticamente após a data de retorno (ou data do serviço, quando não há retorno). Os dados relacionados são preservados e podem ser restaurados.</p></div>'+(cards||'<div class="panel"><div class="empty">Nenhum registro arquivado.</div></div>'))}
 function render(page='dashboard'){
  archiveExpiredRecords();
