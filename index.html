@@ -1101,7 +1101,7 @@ body{font-family:Inter,"Segoe UI",Arial,sans-serif!important;letter-spacing:.005
 .attendance-trip-card{background:#fff;border:1px solid #e1e8f2;border-radius:15px;padding:17px;text-align:left;cursor:pointer;box-shadow:0 5px 15px rgba(15,23,42,.04)}
 .attendance-trip-card h3{margin:0 0 6px;color:#123b69}.attendance-trip-card p{margin:0;color:#667085;font-size:12px}
 .attendance-progress{height:8px;border-radius:99px;background:#edf1f6;overflow:hidden;margin:13px 0 7px}.attendance-progress i{display:block;height:100%;background:#16a34a;border-radius:99px}
-.attendance-list{display:grid;gap:9px}.attendance-person{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px;border:1px solid #e5eaf2;border-radius:13px;background:#fff}
+.attendance-list{display:grid;gap:9px}.attendance-person{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px;border:1px solid #e5eaf2;border-radius:13px;background:#fff;transition:background .15s,border-color .15s}.attendance-person.is-present{background:#dcfce7;border-color:#86d7a0}.attendance-person.is-absent{background:#fee2e2;border-color:#f5a1a1}.attendance-person.is-present .attendance-person-main b{color:#166534}.attendance-person.is-absent .attendance-person-main b{color:#991b1b}
 .attendance-person-main{min-width:0}.attendance-person-main b{display:block;font-size:14px}.attendance-person-main small{color:#667085;font-size:12px}
 .attendance-actions{display:flex;gap:7px;flex:0 0 auto}.attendance-choice{border:1px solid #d8e1ec;border-radius:10px;padding:10px 13px;font-weight:800;cursor:pointer;background:#f8fafc;color:#475467;min-width:104px}
 .attendance-choice.present{background:#dcfce7;border-color:#86d7a0;color:#166534}.attendance-choice.absent{background:#fee2e2;border-color:#f5a1a1;color:#b91c1c}.attendance-choice.active{box-shadow:0 0 0 2px currentColor inset}
@@ -1757,7 +1757,7 @@ function confirmations(){
  }
  const ps=data.people.filter(p=>String(p.tripId)===String(trip.id)).slice().sort((a,b)=>(a.name||'').localeCompare(b.name||'','pt-BR'));
  const present=ps.filter(p=>p.attendanceStatus==='present').length,absent=ps.filter(p=>p.attendanceStatus==='absent').length,pending=ps.length-present-absent;
- const rows=ps.map(p=>`<article class="attendance-person"><div class="attendance-person-main"><b>${esc(p.name)}</b><small>${p.seat?'💺 Assento '+esc(p.seat)+' · ':''}${esc(p.phone||'')}</small></div><div class="attendance-actions"><button type="button" class="attendance-choice present ${p.attendanceStatus==='present'?'active':''}" onclick="setPassengerAttendance('${esc(p.id)}','present')">✓ Presente</button><button type="button" class="attendance-choice absent ${p.attendanceStatus==='absent'?'active':''}" onclick="setPassengerAttendance('${esc(p.id)}','absent')">✕ Ausente</button></div></article>`).join('');
+ const rows=ps.map(p=>`<article class="attendance-person ${p.attendanceStatus==='present'?'is-present':p.attendanceStatus==='absent'?'is-absent':''}"><div class="attendance-person-main"><b>${esc(p.name)}</b><small>${p.seat?'💺 Assento '+esc(p.seat)+' · ':''}${esc(p.phone||'')}</small></div><div class="attendance-actions"><button type="button" class="attendance-choice present ${p.attendanceStatus==='present'?'active':''}" aria-pressed="${p.attendanceStatus==='present'}" onclick="setPassengerAttendance('${esc(p.id)}','present')">✓ Presente</button><button type="button" class="attendance-choice absent ${p.attendanceStatus==='absent'?'active':''}" aria-pressed="${p.attendanceStatus==='absent'}" onclick="setPassengerAttendance('${esc(p.id)}','absent')">✕ Ausente</button></div></article>`).join('');
  main.innerHTML=layout('Confirmação de passageiros',`<div class="panel"><div class="passenger-detail-head"><div><button class="btn secondary" onclick="clturAttendanceTripId='';render('confirmations')">← Voltar às excursões</button><h2 style="margin:14px 0 4px">🚌 ${esc(trip.destination)}</h2><p class="muted">${fmt(trip.departure)}${trip.returnDate?' → '+fmt(trip.returnDate):''} · ${esc(trip.origin||'')}</p></div><div class="summary"><span class="mini-pill">👥 ${ps.length} passageiros</span><span class="mini-pill" style="background:#dcfce7;color:#166534">🟢 ${present} presentes</span><span class="mini-pill" style="background:#fee2e2;color:#b91c1c">🔴 ${absent} ausentes</span><span class="mini-pill">⏳ ${pending} sem confirmação</span></div></div></div><div class="panel"><h2>Lista de embarque</h2><p class="muted">Toque em Presente ou Ausente para registrar a chamada. A alteração é salva automaticamente.</p><div class="attendance-list">${rows||'<div class="empty">Nenhum passageiro cadastrado nesta excursão.</div>'}</div></div>`);
 }
 function openAttendanceTrip(id){clturAttendanceTripId=String(id);render('confirmations')}
@@ -1765,7 +1765,10 @@ async function setPassengerAttendance(personId,status){
  const passenger=data.people.find(p=>String(p.id)===String(personId));
  if(!passenger||!['present','absent'].includes(status))return;
  const previous=passenger.attendanceStatus,previousAt=passenger.attendanceUpdatedAt;
- passenger.attendanceStatus=status;passenger.attendanceUpdatedAt=new Date().toISOString();
+ // Tocar novamente na opção ativa limpa a conferência; tocar na outra opção troca o status.
+ const nextStatus=previous===status?null:status;
+ passenger.attendanceStatus=nextStatus;
+ passenger.attendanceUpdatedAt=nextStatus?new Date().toISOString():null;
  localStorage.setItem(KEY,JSON.stringify(data));confirmations();
  if(clturCloudReady){await saveCLTURCloudState()}
  else{passenger.attendanceStatus=previous;passenger.attendanceUpdatedAt=previousAt;localStorage.setItem(KEY,JSON.stringify(data));alert('Não foi possível salvar: conexão com o Supabase ainda não está pronta. Tente novamente.');confirmations()}
