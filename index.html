@@ -1095,6 +1095,18 @@ body{font-family:Inter,"Segoe UI",Arial,sans-serif!important;letter-spacing:.005
 .cash-close-inner .notice{margin-top:12px}
 @media(max-width:640px){.cash-close-launch{align-items:flex-start;flex-direction:column}.cash-close-launch .btn{width:100%}.cash-close-kpis{grid-template-columns:1fr}.cash-close-head{flex-direction:column}.cash-close-head>.btn{align-self:flex-end}}
 </style>
+<style id="cltur-back-and-attendance">
+.cltur-back-button{display:inline-flex;align-items:center;gap:7px;border:0;background:#eef3fb;color:#174b91;border-radius:999px;padding:7px 13px 7px 10px;font-size:13px;font-weight:800;cursor:pointer;margin:0 0 10px;box-shadow:none}
+.attendance-trip-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:13px}
+.attendance-trip-card{background:#fff;border:1px solid #e1e8f2;border-radius:15px;padding:17px;text-align:left;cursor:pointer;box-shadow:0 5px 15px rgba(15,23,42,.04)}
+.attendance-trip-card h3{margin:0 0 6px;color:#123b69}.attendance-trip-card p{margin:0;color:#667085;font-size:12px}
+.attendance-progress{height:8px;border-radius:99px;background:#edf1f6;overflow:hidden;margin:13px 0 7px}.attendance-progress i{display:block;height:100%;background:#16a34a;border-radius:99px}
+.attendance-list{display:grid;gap:9px}.attendance-person{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px;border:1px solid #e5eaf2;border-radius:13px;background:#fff}
+.attendance-person-main{min-width:0}.attendance-person-main b{display:block;font-size:14px}.attendance-person-main small{color:#667085;font-size:12px}
+.attendance-actions{display:flex;gap:7px;flex:0 0 auto}.attendance-choice{border:1px solid #d8e1ec;border-radius:10px;padding:10px 13px;font-weight:800;cursor:pointer;background:#f8fafc;color:#475467;min-width:104px}
+.attendance-choice.present{background:#dcfce7;border-color:#86d7a0;color:#166534}.attendance-choice.absent{background:#fee2e2;border-color:#f5a1a1;color:#b91c1c}.attendance-choice.active{box-shadow:0 0 0 2px currentColor inset}
+@media(max-width:600px){.attendance-person{align-items:flex-start;flex-direction:column}.attendance-actions{width:100%}.attendance-choice{flex:1;padding:12px 8px}.cltur-back-button{margin-bottom:7px}}
+</style>
 </head><body>
 <div id="cltur-splash" aria-label="CL TUR iniciando">
   <video id="cltur-splash-video" autoplay muted playsinline preload="auto">
@@ -1161,7 +1173,7 @@ body{font-family:Inter,"Segoe UI",Arial,sans-serif!important;letter-spacing:.005
   startVideo();
 })();
 </script>
-<div class="app"><aside class="side"><div class="brand"><img class="cltur-sidebar-logo" src="./icons/cltur-logo.png" alt="Logo CL TUR"><div><b>CL TUR</b><br><small>Transporte & Turismo</small></div></div><nav class="nav"><button data-page="dashboard" class="active">📊 Dashboard</button><button data-page="trips">🚌 Excursões</button><button data-page="people">👥 Passageiros</button><button data-page="charters">🚐 Fretamentos</button><button data-page="finance">💰 Financeiro</button><button data-page="calendar">📅 Calendário</button><button data-page="public">🌐 Área do cliente</button><button data-page="trash">🗑️ Lixeira</button><button data-page="archive">📁 Arquivo</button></nav></aside><main class="main" id="main"></main></div><div style="position:fixed;bottom:8px;right:14px;font-size:11px;color:#98a2b3;pointer-events:none">CL TUR • Sistema administrativo</div>
+<div class="app"><aside class="side"><div class="brand"><img class="cltur-sidebar-logo" src="./icons/cltur-logo.png" alt="Logo CL TUR"><div><b>CL TUR</b><br><small>Transporte & Turismo</small></div></div><nav class="nav"><button data-page="dashboard" class="active">📊 Dashboard</button><button data-page="trips">🚌 Excursões</button><button data-page="people">👥 Passageiros</button><button data-page="confirmations">✅ Confirmações</button><button data-page="charters">🚐 Fretamentos</button><button data-page="finance">💰 Financeiro</button><button data-page="calendar">📅 Calendário</button><button data-page="public">🌐 Área do cliente</button><button data-page="trash">🗑️ Lixeira</button><button data-page="archive">📁 Arquivo</button></nav></aside><main class="main" id="main"></main></div><div style="position:fixed;bottom:8px;right:14px;font-size:11px;color:#98a2b3;pointer-events:none">CL TUR • Sistema administrativo</div>
 <div id="modal" class="modal hidden"></div>
 <div id="cltur-auth-screen">
   <form class="cltur-auth-card" id="cltur-auth-form">
@@ -1338,7 +1350,7 @@ function openModal(html){
 }
 function closeModal(){modal.classList.add('hidden');modal.innerHTML=''}
 modal.addEventListener('click',e=>{if(e.target===modal)closeModal()})
-function layout(title,body,action=''){let dash=title==='Dashboard';return `<div class="top ${dash?'dashboard-head':''}"><div><div class="admin-eyebrow">CL TUR • Painel administrativo</div><h1>${title}</h1><p class="admin-subtitle">${dash?'Gerencie excursões, passageiros, fretamentos e financeiro em um só lugar.':'Controle e organize as operações da CL TUR.'}</p></div><div class="cltur-top-tools"><label class="cltur-global-search"><span>⌕</span><input type="search" placeholder="Buscar nesta tela…" aria-label="Buscar nesta tela" oninput="filterCurrentView(this.value)"><kbd>Ctrl K</kbd></label>${action}</div></div>${body}`}
+function layout(title,body,action=''){let dash=title==='Dashboard';return `<div class="top ${dash?'dashboard-head':''}"><div>${clturPageHistory.length?'<button class="cltur-back-button" type="button" onclick="goBack()" aria-label="Voltar">‹ <span>Voltar</span></button>':''}<div class="admin-eyebrow">CL TUR • Painel administrativo</div><h1>${title}</h1><p class="admin-subtitle">${dash?'Gerencie excursões, passageiros, fretamentos e financeiro em um só lugar.':'Controle e organize as operações da CL TUR.'}</p></div><div class="cltur-top-tools"><label class="cltur-global-search"><span>⌕</span><input type="search" placeholder="Buscar nesta tela…" aria-label="Buscar nesta tela" oninput="filterCurrentView(this.value)"><kbd>Ctrl K</kbd></label>${action}</div></div>${body}`}
 
 let clturPortalSyncRunning=false;
 async function syncPortalFreightRequests(){
@@ -1511,10 +1523,16 @@ async function restoreArchivedRecord(id){
  }
 }
 function archivePage(){const items=(data.archive||[]).slice().sort((a,b)=>new Date(b.archivedAt)-new Date(a.archivedAt));const cards=items.map(item=>{const r=item.record||{},trip=item.kind==='trip';return '<article class="panel" style="margin-bottom:14px"><div class="section-heading"><div><h2>'+(trip?'🚌 '+esc(r.destination||'Excursão'):'🚐 '+esc(r.client||'Fretamento'))+'</h2><p class="muted">'+(trip?'Excursão':'Fretamento')+' · Data: '+fmt(trip?(r.departure||''):(r.date||''))+(trip?' · '+((item.people||[]).length)+' passageiro(s)':'')+'</p><p class="muted">Arquivado em '+fmt((item.archivedAt||'').slice(0,10))+'</p></div><span class="pill ok">Arquivado</span></div><button class="btn" onclick="restoreArchivedRecord(\''+esc(item.id)+'\')">↩️ Restaurar para ativos</button></article>'}).join('');main.innerHTML=layout('Arquivo','<div class="panel"><h2>Excursões e fretamentos arquivados</h2><p class="muted">Arquivados automaticamente após a data de retorno (ou data do serviço, quando não há retorno). Os dados relacionados são preservados e podem ser restaurados.</p></div>'+(cards||'<div class="panel"><div class="empty">Nenhum registro arquivado.</div></div>'))}
-function render(page='dashboard'){
+let clturPageHistory=[];
+let clturCurrentPage='dashboard';
+let clturAttendanceTripId='';
+function goBack(){const previous=clturPageHistory.pop();if(previous)render(previous,true)}
+function render(page='dashboard',fromHistory=false){
+ if(page!==clturCurrentPage&&!fromHistory){clturPageHistory.push(clturCurrentPage);if(clturPageHistory.length>30)clturPageHistory.shift()}
+ clturCurrentPage=page;
  archiveExpiredRecords();
  document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));
- if(page==='dashboard')dashboard(); if(page==='trips')trips(); if(page==='people')people(); if(page==='charters')charters(); if(page==='finance')finance(); if(page==='calendar')calendar(); if(page==='reports')reports(); if(page==='public')publicPage(); if(page==='trash')trash(); if(page==='archive')archivePage();
+ if(page==='dashboard')dashboard(); if(page==='trips')trips(); if(page==='people')people(); if(page==='confirmations')confirmations(); if(page==='charters')charters(); if(page==='finance')finance(); if(page==='calendar')calendar(); if(page==='reports')reports(); if(page==='public')publicPage(); if(page==='trash')trash(); if(page==='archive')archivePage();
 }
 document.querySelectorAll('.nav button').forEach(b=>b.onclick=()=>render(b.dataset.page));
 if(Array.isArray(data.charters)){let changed=false;data.charters.forEach(c=>{if(['Orçamento solicitado','Orçamento'].includes(c.status) && !Number(c.value||0)){c.status='Aguardando fechamento';changed=true}});if(changed)localStorage.setItem(KEY,JSON.stringify(data))}
@@ -1725,6 +1743,34 @@ function trash(){
  }).join('');
  main.innerHTML=layout('Lixeira','<div class="panel"><h2>Itens excluídos</h2><p class="muted">Excursões, fretamentos, passageiros, pagamentos e despesas ficam disponíveis por 30 dias.</p></div>'+(cards||'<div class="panel"><div class="empty">A lixeira está vazia.</div></div>'));
 }
+
+function confirmations(){
+ const trip=clturAttendanceTripId?data.trips.find(t=>String(t.id)===String(clturAttendanceTripId)):null;
+ if(!trip){
+  clturAttendanceTripId='';
+  const cards=data.trips.slice().sort((a,b)=>(a.departure||'').localeCompare(b.departure||'')).map(t=>{
+   const ps=data.people.filter(p=>String(p.tripId)===String(t.id)),present=ps.filter(p=>p.attendanceStatus==='present').length,absent=ps.filter(p=>p.attendanceStatus==='absent').length,marked=present+absent,pct=ps.length?Math.round(marked/ps.length*100):0;
+   return `<button class="attendance-trip-card" onclick="openAttendanceTrip('${esc(t.id)}')"><h3>🚌 ${esc(t.destination)}</h3><p>📅 ${fmt(t.departure)}${t.returnDate?' → '+fmt(t.returnDate):''} · ${ps.length} passageiro(s)</p><div class="attendance-progress"><i style="width:${pct}%"></i></div><p>🟢 ${present} presentes · 🔴 ${absent} ausentes · ${ps.length-marked} sem confirmação</p></button>`;
+  }).join('');
+  main.innerHTML=layout('Confirmação de passageiros',`<div class="panel"><h2>Chamada das excursões</h2><p class="muted">Selecione a viagem para conferir os passageiros no dia do embarque. As marcações ficam salvas no sistema.</p></div><div class="attendance-trip-grid">${cards||'<div class="panel empty">Nenhuma excursão cadastrada.</div>'}</div>`);
+  return;
+ }
+ const ps=data.people.filter(p=>String(p.tripId)===String(trip.id)).slice().sort((a,b)=>(a.name||'').localeCompare(b.name||'','pt-BR'));
+ const present=ps.filter(p=>p.attendanceStatus==='present').length,absent=ps.filter(p=>p.attendanceStatus==='absent').length,pending=ps.length-present-absent;
+ const rows=ps.map(p=>`<article class="attendance-person"><div class="attendance-person-main"><b>${esc(p.name)}</b><small>${p.seat?'💺 Assento '+esc(p.seat)+' · ':''}${esc(p.phone||'')}</small></div><div class="attendance-actions"><button type="button" class="attendance-choice present ${p.attendanceStatus==='present'?'active':''}" onclick="setPassengerAttendance('${esc(p.id)}','present')">✓ Presente</button><button type="button" class="attendance-choice absent ${p.attendanceStatus==='absent'?'active':''}" onclick="setPassengerAttendance('${esc(p.id)}','absent')">✕ Ausente</button></div></article>`).join('');
+ main.innerHTML=layout('Confirmação de passageiros',`<div class="panel"><div class="passenger-detail-head"><div><button class="btn secondary" onclick="clturAttendanceTripId='';render('confirmations')">← Voltar às excursões</button><h2 style="margin:14px 0 4px">🚌 ${esc(trip.destination)}</h2><p class="muted">${fmt(trip.departure)}${trip.returnDate?' → '+fmt(trip.returnDate):''} · ${esc(trip.origin||'')}</p></div><div class="summary"><span class="mini-pill">👥 ${ps.length} passageiros</span><span class="mini-pill" style="background:#dcfce7;color:#166534">🟢 ${present} presentes</span><span class="mini-pill" style="background:#fee2e2;color:#b91c1c">🔴 ${absent} ausentes</span><span class="mini-pill">⏳ ${pending} sem confirmação</span></div></div></div><div class="panel"><h2>Lista de embarque</h2><p class="muted">Toque em Presente ou Ausente para registrar a chamada. A alteração é salva automaticamente.</p><div class="attendance-list">${rows||'<div class="empty">Nenhum passageiro cadastrado nesta excursão.</div>'}</div></div>`);
+}
+function openAttendanceTrip(id){clturAttendanceTripId=String(id);render('confirmations')}
+async function setPassengerAttendance(personId,status){
+ const passenger=data.people.find(p=>String(p.id)===String(personId));
+ if(!passenger||!['present','absent'].includes(status))return;
+ const previous=passenger.attendanceStatus,previousAt=passenger.attendanceUpdatedAt;
+ passenger.attendanceStatus=status;passenger.attendanceUpdatedAt=new Date().toISOString();
+ localStorage.setItem(KEY,JSON.stringify(data));confirmations();
+ if(clturCloudReady){await saveCLTURCloudState()}
+ else{passenger.attendanceStatus=previous;passenger.attendanceUpdatedAt=previousAt;localStorage.setItem(KEY,JSON.stringify(data));alert('Não foi possível salvar: conexão com o Supabase ainda não está pronta. Tente novamente.');confirmations()}
+}
+
 function people(){
   const cards=data.trips.slice().sort((a,b)=>(a.departure||'').localeCompare(b.departure||'')).map(t=>{
     const ps=data.people.filter(p=>p.tripId==t.id), paid=ps.filter(p=>paymentStatus(p)==='Confirmado').length, partial=ps.filter(p=>paymentStatus(p)==='Parcial').length, pending=ps.filter(p=>paymentStatus(p)==='Pendente').length;
