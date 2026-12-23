@@ -89,6 +89,36 @@ html.cltur-starting #cltur-logout{display:none!important;visibility:hidden!impor
             else document.addEventListener('DOMContentLoaded', showNotice, {once:true});
           }
         }
+        // Mensagem de Natal e Ano Novo: exibida uma única vez por conta neste dispositivo.
+        const holidayNoticeKey = 'cltur_natal_ano_novo_2026_v1_' + (session.user?.id || 'local');
+        if (!localStorage.getItem(holidayNoticeKey)) {
+          const showHolidayNotice = () => {
+            if (document.getElementById('cltur-holiday-welcome')) return;
+            const overlay = document.createElement('div');
+            overlay.id = 'cltur-holiday-welcome';
+            overlay.innerHTML = `
+              <div role="dialog" aria-modal="true" aria-labelledby="cltur-holiday-title" style="position:relative;width:min(460px,100%);max-height:90vh;overflow:auto;padding:34px 28px 28px;border-radius:24px;background:linear-gradient(145deg,#ffffff 0%,#f7fbff 100%);border:1px solid #e4ebf5;box-shadow:0 24px 80px rgba(4,18,45,.28);text-align:center;color:#172033">
+                <div style="font-size:42px;line-height:1.2;margin-bottom:10px">🎄✨🎆</div>
+                <div style="font-size:11px;font-weight:900;letter-spacing:.16em;color:#0b5cff;margin-bottom:9px">UMA MENSAGEM ESPECIAL</div>
+                <h2 id="cltur-holiday-title" style="font-size:26px;line-height:1.2;margin:0 0 16px;color:#0b2853">Feliz Natal e um Próspero Ano Novo!</h2>
+                <p style="font-size:15px;line-height:1.7;color:#475569;margin:0 0 12px">Que o Natal seja repleto de paz, amor e momentos especiais ao lado de quem vocês amam.</p>
+                <p style="font-size:15px;line-height:1.7;color:#475569;margin:0 0 20px">Que 2027 chegue trazendo saúde, felicidade, novas conquistas e muitas oportunidades. Obrigado por fazerem parte da nossa caminhada!</p>
+                <div style="font-size:14px;font-weight:800;color:#0b5cff;margin-bottom:22px">Com carinho, equipe CL TUR 💙</div>
+                <button type="button" id="cltur-holiday-close" style="width:100%;border:0;border-radius:12px;padding:13px 18px;background:linear-gradient(135deg,#0b5cff,#2878ff);color:#fff;font-size:15px;font-weight:800;cursor:pointer;box-shadow:0 8px 18px rgba(11,92,255,.2)">OK, obrigado(a)!</button>
+              </div>`;
+            document.body.appendChild(overlay);
+            const closeHolidayNotice = () => {
+              localStorage.setItem(holidayNoticeKey, '1');
+              overlay.remove();
+            };
+            overlay.querySelector('#cltur-holiday-close').addEventListener('click', closeHolidayNotice);
+          };
+          const holidayOverlayStyle = document.createElement('style');
+          holidayOverlayStyle.textContent = '#cltur-holiday-welcome{position:fixed;inset:0;z-index:2147483646;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(7,20,43,.72);backdrop-filter:blur(5px)}@media(max-width:480px){#cltur-holiday-welcome>div{padding:28px 21px 22px!important}#cltur-holiday-title{font-size:23px!important}}';
+          document.head.appendChild(holidayOverlayStyle);
+          if (document.body) showHolidayNotice();
+          else document.addEventListener('DOMContentLoaded', showHolidayNotice, {once:true});
+        }
         window.dispatchEvent(new Event('cltur-admin-ready')); return true;
       }catch(error){
         console.error('CL TUR auth error:',error);
